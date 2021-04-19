@@ -81,9 +81,68 @@ robot = simplepybotsdk.RobotRESTSDK(
     robot_speed=1
 )
 robot.rest_configure()
-robot.rest_serve_forever()  # This start an independent thread 
+robot.rest_serve_forever()  # This start an independent thread
+
+k = ""
+while k != "stop":
+    k = input("Type 'stop' to stop: ")
 ```
 Il pannello di controllo è disponibile a questo indirizzo: [https://vellons.github.io/SimplePYBotDashboard/](https://vellons.github.io/SimplePYBotDashboard/)
 
 Tramite il pannello potrai modificare la posizione dei motori che si muoveranno in base alla velocità impostata.
 
+
+## Esempio per controllare direttamente i tuoi motori
+```python
+from time import sleep
+import threading
+import simplepybotsdk
+
+
+class MyRobot(simplepybotsdk.RobotRESTSDK):
+    def __init__(
+            self,
+            config_path="robot_configuration.json",
+            socket_host="0.0.0.0",
+            socket_port=65432,
+            rest_host="0.0.0.0",
+            rest_port=8000,
+            robot_speed=1,
+            motors_check_per_second=20,
+            motors_point_to_point_check_per_second=20,
+            socket_send_per_second=20):
+        super().__init__(config_path, socket_host, socket_port, rest_host, rest_port,
+                         robot_speed, motors_check_per_second, motors_point_to_point_check_per_second,
+                         socket_send_per_second)
+        self.rest_configure()
+        self.rest_serve_forever()
+
+        # Questo thread serve per gestire la tua implementazione a livello hardware dei motori
+        motor_handler_thread = threading.Thread(target=self.motor_handler, args=())
+        motor_handler_thread.daemon = True
+        motor_handler_thread.start()
+
+    def motor_handler(self):
+        while True:
+            for motor in self.motors:
+                # Qui puoi implementare il movimento dei motori sul tuo robot
+                print("New position for {} is {}".format(motor.key , motor.get_current_angle()))
+            sleep(2)  # Diminuisci lo sleep per controllare i motori in realtime
+
+
+if __name__ == "__main__":
+    robot = MyRobot()
+
+    try:
+        sleep(2)
+        print("Waiting for commands...")
+
+        k = ""
+        while k != "stop":
+            k = input("Type 'stop' to stop: ")
+
+    except KeyboardInterrupt:
+        print("\nStopping...")
+        exit(0)
+
+```
